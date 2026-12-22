@@ -1,8 +1,8 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quant Lab</title>
+<title>Alex | Quantitative finance</title>
 <style>
 body{margin:0;background:#f5f7f4;color:#122f36;font:17px/1.5 system-ui}
 main{max-width:1000px;margin:auto;padding:8vh 5%}
@@ -15,15 +15,174 @@ b{float:right;font-size:22px}
 strong{display:block;margin:32px 0 6px;font-size:22px;letter-spacing:-.03em}
 </style>
 <main>
-<small>INTERACTIVE FINANCE TOOLS</small>
-<h1>Quant Lab</h1>
-<nav aria-label="Tools">
-<a href="portfolio_lab.html"><b>↗</b><small>01</small><strong>Portfolio research</strong>Compare portfolio allocations.</a>
-<a href="portfolio_risk.html"><b>↗</b><small>02</small><strong>Portfolio risk</strong>Explore portfolio risk measures.</a>
-<a href="options_lab.html"><b>↗</b><small>03</small><strong>Options lab</strong>Explore how option prices change.</a>
+<style>
+body{background:#f6f6ef}main{padding:25px 5%;max-width:1100px}
+.top,footer{display:flex;align-items:center;gap:22px;padding-bottom:22px;border-bottom:1px solid #ced8d2}
+.top strong{margin:0 auto 0 0}.top a,footer a{background:none;padding:0;border:0;font-size:15px}
+header{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;padding:64px 0}
+h1{font:normal clamp(56px,7vw,92px)/1.1 Georgia;letter-spacing:-.065em;margin:12px 0}
+h2{font:normal clamp(30px,4vw,44px) Georgia;letter-spacing:-.045em;margin:0 0 24px}
+p{color:#506265;margin:0;line-height:1.65}em{color:#148675}
+figure{margin:0;background:#0a3437;border-radius:18px;overflow:hidden;color:#c6efdc}figcaption{display:flex;justify-content:space-between;padding:20px 24px 0;font:12px monospace}svg{width:100%;display:block}
+nav{margin-bottom:58px}nav a{font-size:15px;transition:.2s}nav a:hover{transform:translateY(-4px)}nav strong{font-size:20px;letter-spacing:-.5px}
+details,footer{border-top:1px solid #ccd5ce;padding:20px 0}summary{cursor:pointer;font-weight:600}details p{margin-top:10px;font-size:15px}pre{overflow:auto;background:#102d32;color:#dcf5ec;padding:20px;border-radius:10px;font-size:14px}footer{justify-content:space-between;font-size:14px;border-bottom:none}
+@media(max-width:760px){header{grid-template-columns:1fr;padding:38px 0}.top{gap:14px}}
+</style>
+<div class="top" id="top"><strong>Alex<em>.</em></strong><a href="#projects">Projects</a><a href="#python">Python</a></div>
+<header><div><small>QUANTITATIVE FINANCE PORTFOLIO</small><h1>Hi, I’m Alex<em>.</em></h1>
+<p>I build interactive tools to explore how portfolios perform, how bonds respond to interest rates and how uncertainty shapes long-term savings.</p></div>
+<figure><figcaption><span>Simulated paths</span><span>Illustration</span></figcaption>
+<svg viewBox="0 0 520 238" role="img" aria-label="Illustrative paths diverging over time"><defs><pattern id="grid" width="52" height="40" patternUnits="userSpaceOnUse"><path d="M52 0H0V40" fill="none" stroke="#ffffff20"/></pattern></defs><rect width="520" height="238" fill="url(#grid)"/><g id="paths" fill="none"/></svg></figure></header>
+<script>
+let seed=41;
+function random(){seed=seed*16807%2147483647;return seed/2147483647}
+for(let i=0;i<38;i++){
+let y=165,d='M0 165';
+for(let x=5;x<=520;x+=5){
+y+=(random()-.5)*10-i/30;
+y=Math.max(15,Math.min(222,y));
+d+=' L'+x+' '+y.toFixed(1)
+}
+const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+path.setAttribute('d',d);path.setAttribute('stroke',i===37?'#edff98':'#57dec475');path.setAttribute('stroke-width',i===37?2.5:1);document.querySelector('#paths').append(path)
+}
+</script>
+<h2 id="projects">Interactive projects</h2><nav aria-label="Tools">
+<a href="portfolio_lab.html"><b>↗</b><small>01</small><strong>Portfolio research</strong>Choose assets, optimise allocations and backtest strategies.</a>
+<a href="portfolio_risk.html"><b>↗</b><small>02</small><strong>Portfolio risk</strong>See how yield shocks affect a Treasury portfolio.</a>
+<a href="options_lab.html"><b>↗</b><small>03</small><strong>Options lab</strong>Explore Black–Scholes prices, payoff curves and volatility.</a>
 <a href="treasury.html"><b>↗</b><small>04</small><strong>Treasury yields</strong>Review US Treasury auction results.</a>
 <a href="isa_planner.html"><b>↗</b><small>05</small><strong>ISA planner</strong>Project long-term savings growth.</a>
-<a href="isa_monte_carlo.html"><b>↗</b><small>06</small><strong>ISA simulation</strong>Explore a range of possible outcomes.</a>
+<a href="isa_monte_carlo.html"><b>↗</b><small>06</small><strong>ISA simulation</strong>Compare 10,000 simulated paths for ISA savings.</a>
 </nav>
-</main>
+
 </html>
+<h2 id="python">Python projects</h2><details><summary>Bond pricing</summary><p>Discount future coupons and principal to price a bond.</p><pre><code>&quot;&quot;&quot;Pricing for fixed-rate bonds settling on a coupon date.&quot;&quot;&quot;
+
+import math
+
+
+def bond_price(face: float, coupon_rate: float, years: float,
+               yield_rate: float, frequency: int) -&gt; float:
+    &quot;&quot;&quot;Discount coupons and principal using annual rates expressed as decimals.&quot;&quot;&quot;
+    if not all(map(math.isfinite, (face, coupon_rate, years, yield_rate, frequency))):
+        raise ValueError(&quot;All inputs must be finite&quot;)
+    if face &lt;= 0 or years &lt;= 0 or coupon_rate &lt; 0:
+        raise ValueError(&quot;Face and years must be positive and coupon rate nonnegative&quot;)
+    if frequency not in (1, 2):
+        raise ValueError(&quot;Frequency must be 1 or 2&quot;)
+
+    count = years * frequency
+    if not math.isfinite(count):
+        raise ValueError(&quot;Period count must be finite&quot;)
+    periods = round(count)
+    if periods &lt; 1 or abs(count - periods) &gt; 1e-9:
+        raise ValueError(&quot;Maturity must span a positive whole number of periods&quot;)
+    coupon = face * coupon_rate / frequency
+    rate = yield_rate / frequency
+    if rate &lt;= -1:
+        raise ValueError(&quot;Yield per period must exceed -100%&quot;)
+
+    price = math.fsum(
+        coupon / (1 + rate) ** k
+        for k in range(1, periods + 1)
+    )
+    return price + face / (1 + rate) ** periods
+</code></pre></details><details><summary>Yield to maturity</summary><p>Use bisection to find the yield that matches a given bond price.</p><pre><code>&quot;&quot;&quot;Yield to maturity by bisection.&quot;&quot;&quot;
+
+import math
+
+from bondlab.pricing import bond_price
+
+
+class BracketError(ValueError):
+    &quot;&quot;&quot;The target price is not between the prices at `low` and `high`.&quot;&quot;&quot;
+
+
+def yield_to_maturity(price: float, face: float, coupon_rate: float,
+                      years: float, frequency: int, low: float = -0.5,
+                      high: float = 1.0, tol: float = 1e-10,
+                      max_iter: int = 100) -&gt; float:
+    &quot;&quot;&quot;Return the yield at which bond_price(...) equals `price`.
+
+    Bisect f(y) = bond_price(..., y, ...) - price. f is strictly decreasing,
+    so the root is bracketed when f(low) &gt;= 0 &gt;= f(high).
+
+    Stop when the bracket is narrower than `tol`.
+
+    Raise:
+      ValueError    if price is not a positive finite number
+      BracketError  if the root is not bracketed (say the price and bracket)
+      RuntimeError  if max_iter is reached without converging
+    &quot;&quot;&quot;
+    if not math.isfinite(price) or price &lt;= 0:
+        raise ValueError(&quot;Price must be positive and finite&quot;)
+    if not math.isfinite(tol) or tol &lt;= 0:
+        raise ValueError(&quot;Tolerance must be positive and finite&quot;)
+
+    def residual(yield_rate):
+        return bond_price(face, coupon_rate, years, yield_rate, frequency) - price
+
+    left, right = residual(low), residual(high)
+    if low &gt; high or left &lt; 0 or right &gt; 0:
+        raise BracketError(f&quot;Price {price} is not bracketed by yields [{low}, {high}]&quot;)
+    if left == 0:
+        return low
+    if right == 0:
+        return high
+
+    for _ in range(max_iter):
+        mid = (low + high) / 2
+        if high - low &lt; tol:
+            return mid
+        difference = residual(mid)
+        if difference == 0:
+            return mid
+        if difference &gt; 0:
+            low = mid
+        else:
+            high = mid
+    if high - low &lt; tol:
+        return (low + high) / 2
+    raise RuntimeError(f&quot;Yield did not converge after {max_iter} iterations&quot;)
+</code></pre></details><details><summary>Apple and Home Depot returns</summary><p>Fit a linear regression to daily returns. Running this example requires QuantRocket data access.</p><pre><code># Import libraries
+import numpy as np
+from statsmodels import regression
+import statsmodels.api as sm
+import matplotlib.pyplot as plt
+def linreg(X,Y):
+    # Running the linear regression
+    X = sm.add_constant(X)
+    model = regression.linear_model.OLS(Y, X).fit()
+    a = model.params[0]
+    b = model.params[1]
+    X = X[:, 1]
+
+    # Return summary of the regression and plot results
+    X2 = np.linspace(X.min(), X.max(), 100)
+    Y_hat = X2 * b + a
+    plt.scatter(X, Y, alpha=0.3) # Plot the raw data
+    plt.plot(X2, Y_hat, &#39;r&#39;, alpha=0.9);  # Add the regression line, colored in red
+    plt.xlabel(&#39;X Value&#39;)
+    plt.ylabel(&#39;Y Value&#39;)
+    return model.summary()
+
+from quantrocket.master import get_securities
+from quantrocket import get_prices
+
+securities = get_securities(symbols=[&#39;AAPL&#39;, &#39;HD&#39;], vendors=&#39;usstock&#39;)
+
+start = &#39;2014-01-01&#39;
+end = &#39;2015-01-01&#39;
+
+closes = get_prices(&#39;usstock-free-1min&#39;, data_frequency=&#39;daily&#39;, sids=securities.index.tolist(), fields=&#39;Close&#39;, start_date=start, end_date=end).loc[&#39;Close&#39;]
+
+sids_to_symbols = securities.Symbol.to_dict()
+closes = closes.rename(columns=sids_to_symbols)
+
+# We have to take the percent changes to get to returns
+# Get rid of the first (0th) element because it is NAN
+aapl_returns = closes[&#39;AAPL&#39;].pct_change()[1:]
+hd_returns = closes[&#39;HD&#39;].pct_change()[1:]
+
+linreg(hd_returns.values, aapl_returns.values)</code></pre></details><footer>Alex · Quantitative finance<a href="#top">Back to top ↑</a></footer></main></html>

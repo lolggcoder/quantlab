@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ISA wealth planner</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:3vw;max-width:1350px;background:#f2f5f2;color:#143d38;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{letter-spacing:2px;font-size:12px;font-weight:700;color:#007361}h1{font:normal clamp(34px,4vw,54px) Georgia;margin:8px 0 22px}
+main{display:grid;grid-template-columns:285px 1fr;gap:20px}aside,article,details{background:white;border:1px solid #dce6df;border-radius:17px;padding:22px;min-width:0}
+aside{align-self:start}h2{font-size:19px;margin:0 0 12px}label{display:block;font-size:14px;font-weight:600;margin-bottom:13px}
+input,textarea,button{font:inherit;color:inherit;border:1px solid #bdcec8;border-radius:8px;padding:9px 11px;background:#f9fbfa}
+input,textarea{width:100%;margin-top:4px;font-size:16px}textarea{resize:vertical}button,summary{cursor:pointer;font-weight:600}button{background:#115c50;color:white;border:none}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+section div{background:#0b5248;color:white;padding:17px;border-radius:12px;overflow-wrap:anywhere}section div+div{background:#ebeefd;color:#33478d}
+strong{display:block;font-size:clamp(22px,2.4vw,34px);letter-spacing:-.7px}
+p,small{color:#50665f}small{display:block;margin-bottom:12px}svg{width:100%;display:block;min-width:530px;font:14px "Segoe UI";fill:#49665f}
+.scroll{overflow:auto}nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;font-weight:600}
+nav span:before{content:"";display:inline-block;width:18px;border-top:3px solid;vertical-align:middle;margin-right:6px}
+nav span:last-child:before{border-top-style:dashed}input[type=range]{accent-color:#116b59;padding:0}
+#readout{background:#eef6f1;padding:12px;border-radius:9px}details{margin-top:18px}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}td,th{padding:10px;border-bottom:1px solid #e1e9e4}
+#err{color:#a12a10;font-weight:600}footer{font-size:14px;color:#52655f}
+@media(max-width:850px){main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:8px}aside>*:not(label),.wide{grid-column:1/-1}article,aside{padding:12px}}
+@media(max-width:520px){section{grid-template-columns:1fr}}
+</style>
+<div style="margin-bottom:18px"><a style="color:#166d69;font:600 14px system-ui" href="index.html#projects">&larr; Alex / All projects</a></div><header>PERSONAL FINANCE &nbsp; / &nbsp; GBP</header>
+<h1>ISA wealth planner</h1>
+<main><aside id="inputs"><h2>Your assumptions</h2>
+<label>Starting balance (£)<input id="start" type="number" min="0" max="1000000000" step="any" required value="10000"></label>
+<label>Annual contribution (£)<input id="annual" type="number" min="0" max="1000000000" step="any" required value="5000"></label>
+<label>Years invested<input id="years" type="number" min="1" max="100" required value="20"></label>
+<label>Annual return after fees (%)<input id="rate" type="number" min="-100" max="100" step="any" required value="7"></label>
+<label>Annual inflation (%)<input id="inflation" type="number" min="-20" max="100" step="any" required value="2.5"></label>
+<label class="wide">Individual yearly returns (%)<textarea id="rates" rows="2" placeholder="Optional, e.g. 8, -4, 12"></textarea></label>
+<small>Enter one percentage per year, starting in year 1, separated by commas. Remaining years use the annual return above.</small>
+<button id="reset">Reset example</button><div id="err" role="alert"></div></aside>
+<article id="results"><h2 id="heading"></h2>
+<section><div>Before inflation<strong id="nom"></strong><span id="gain"></span></div>
+<div>In today’s pounds<strong id="real"></strong><span id="net"></span></div></section>
+<nav><span style="color:#00705e">Before inflation</span><span style="color:#4759b8">After inflation</span><span style="color:#966324">Cash paid in</span></nav>
+<div class="scroll"><svg viewBox="0 0 780 340" id="plot" role="img" aria-label="ISA balance and contributions by year"></svg></div>
+<label>Explore year <output id="yr"></output><input type="range" id="cursor" min="0" value="20" max="20"></label>
+<div id="readout" aria-live="polite"></div><p id="analysis"></p>
+</article></main>
+<details id="breakdown"><summary>Year-by-year balances and earnings</summary><div class="scroll"><table>
+<thead><tr><th>Year</th><th>Return</th><th>Paid in</th><th>Balance</th><th>Gain</th><th>Real paid in</th><th>Real balance</th><th>Real gain</th></tr></thead><tbody id="body"></tbody></table></div></details>
+<footer><p>Each year the balance earns the assumed return, then you add the same cash amount at year-end. The starting balance counts as money paid in. Real gain subtracts the value of each deposit in today’s pounds from the inflation-adjusted balance.</p>
+<p>Illustrative projections only. The example rates are editable assumptions. The calculator assumes tax-free growth and does not check ISA eligibility or contribution limits.</p></footer>
+<script>
+function project(start,annual,years,rate,inflation,rates=[]){
+ let balance=start,cost=start,paid=start,index=1;
+ const rows=[];
+ for(let year=0;year<=years;year++){
+   const r=rates[year-1]??rate;
+   if(year){
+     index*=1+inflation/100;
+     balance=balance*(1+r/100)+annual;
+     paid+=annual;
+     cost+=annual/index;
+   }
+   const real=balance/index;
+   rows.push({year,r,balance,real,paid,cost,gain:balance-paid,realGain:real-cost});
+ }
+ return rows;
+}
+const $=id=>document.getElementById(id);
+const money=(n,dp=0)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',minimumFractionDigits:dp,maximumFractionDigits:dp}).format(Math.abs(n)<.5*10**(-dp)?0:n);
+let rows=[];
+function draw(){
+ const i=+$('cursor').value,a=rows[i],n=rows.length-1;
+ const high=Math.max(1,...rows.flatMap(t=>[t.balance,t.real,t.paid]));
+ const x=k=>102+650*k/n,y=v=>290-265*v/high;
+ let svg='';
+ for(let j=0;j<=5;j++){
+   const v=high*j/5;
+   svg+='<path stroke="#e1ebe6" d="M102 '+y(v)+'h650"/><text x="94" text-anchor="end" y="'+(y(v)+5)+'">'+v.toLocaleString('en-GB',{notation:'compact',maximumFractionDigits:2,style:'currency',currency:'GBP'})+'</text>';
+ }
+ for(let j=0;j<=Math.min(n,8);j++){
+   const k=Math.round(n*j/Math.min(n,8));
+   svg+='<text text-anchor="middle" x="'+x(k)+'" y="318">Yr '+k+'</text>';
+ }
+ svg+='<path stroke="#79948b" stroke-dasharray="4 4" d="M'+x(i)+' 20V290"/>';
+ for(const [key,c] of [['balance','#00705e'],['real','#4759b8'],['paid','#966324']]){
+   svg+='<polyline fill="none" stroke="'+c+'" stroke-width="3" stroke-dasharray="'+(key==='paid'?'7 5':'none')+'" points="'+rows.map(t=>x(t.year)+','+y(t[key])).join(' ')+'"/><circle r="5" cx="'+x(i)+'" cy="'+y(a[key])+'" fill="'+c+'"/>';
+ }
+ $('plot').innerHTML=svg;
+ $('yr').textContent=i;
+ $('readout').textContent='Paid in '+money(a.paid)+' · Balance '+money(a.balance)+' · In today’s pounds '+money(a.real)+' · Real gain '+money(a.realGain);
+}
+function update(){
+ const [start,annual,years,rate,inflation]=Array.from(document.querySelectorAll('aside input'),e=>e.valueAsNumber);
+ const text=$('rates').value.trim(),parts=text?text.split(/[,\n]/):[];
+ const error=Array.from(document.querySelectorAll('aside input')).find(e=>!e.validity.valid);
+ const msg=error?error.parentNode.firstChild.textContent+' — '+error.validationMessage:
+ parts.length>years||parts.some(s=>!s.trim()||!Number.isFinite(+s)||Math.abs(+s)>100)?'Use up to '+years+' returns between −100 and 100, separated by commas.':'';
+ $('err').textContent=msg;
+ $('results').hidden=$('breakdown').hidden=!!msg;
+ if(msg)return;
+ rows=project(start,annual,years,rate,inflation,parts.map(Number));
+ const end=rows[years];
+ $('heading').textContent='Projected wealth at the end of year '+years;
+ $('nom').textContent=money(end.balance);
+ $('real').textContent=money(end.real);
+ $('gain').textContent='Net gain '+money(end.gain);
+ $('net').textContent='Real gain '+money(end.realGain);
+ $('analysis').textContent='Over '+years+' years, your '+money(end.paid)+' in deposits is worth '+money(end.cost)+' in today’s pounds. After inflation, your investments '+(end.realGain<0?'lose ':'earn ')+money(Math.abs(end.realGain))+' in purchasing power.';
+ $('body').innerHTML=rows.map(t=>'<tr><td>'+t.year+'</td><td>'+(t.year?t.r+'%':'—')+'</td>'+[t.paid,t.balance,t.gain,t.cost,t.real,t.realGain].map(v=>'<td>'+money(v,2)+'</td>').join('')+'</tr>').join('');
+ $('cursor').max=years;$('cursor').value=years;draw();
+}
+$('cursor').oninput=draw;
+$('inputs').oninput=update;
+$('reset').onclick=()=>{document.querySelectorAll('aside input,textarea').forEach(e=>e.value=e.defaultValue);update()};
+update();
+</script></html>
