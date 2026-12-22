@@ -1,0 +1,124 @@
+﻿<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monte Carlo ISA simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:3vw auto;width:min(94%,1250px);font:15px/1.5 "Segoe UI",sans-serif;background:#eff4f2;color:#153e39;font-variant-numeric:tabular-nums}
+header{letter-spacing:2px;font-weight:bold;color:#076d62;font-size:12px}h1{font:clamp(30px,4vw,48px) Georgia;margin:8px 0 20px}
+main{display:grid;grid-template-columns:255px 1fr;gap:16px}section,article,form,details{min-width:0}
+article,form,details{padding:18px;background:white;border:1px solid #d7e4df;border-radius:15px;overflow:auto;margin-bottom:14px}form{align-self:start}h2{font-size:18px;margin:0 0 6px}label{display:block;margin-bottom:10px;font-weight:600;font-size:14px}
+input,button,select{width:100%;border-radius:8px;padding:8px;background:#f6faf8;border:1px solid #bbcfc7;color:inherit;font:inherit}
+button{background:#106458;color:white;cursor:pointer;padding:11px}select{width:auto}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}nav article:first-child{background:#104f48;color:white}strong{display:block;font-size:clamp(20px,2vw,28px);overflow-wrap:anywhere}
+svg{display:block;width:100%;min-width:550px;fill:#43625c;font:13px "Segoe UI"}p,footer,small{color:#506b65}p{margin:6px 0 12px}.scroll{overflow:auto}
+.flex{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right}td,th{padding:8px;border-bottom:1px solid #e2eae7}summary{font-weight:bold;cursor:pointer}input[type=range]{accent-color:#087b6a;padding:0}#detail{padding:10px;background:#eef7f3;border-radius:8px}footer{font-size:14px}#error{color:#a3392a}
+@media(max-width:850px){main{grid-template-columns:1fr}form{display:grid;grid-template-columns:1fr 1fr;gap:8px}form h2,form p{grid-column:1/-1}article,form{padding:12px}}@media(max-width:570px){nav{grid-template-columns:1fr}}
+</style>
+<header>ISA LAB &nbsp; / &nbsp; 10,000 SIMULATED PATHS</header><h1>Monte Carlo wealth simulator</h1>
+<main><form id="settings"><h2>Investment assumptions</h2>
+<label>Starting balance (£)<input value="10000" min="0" max="100000000"></label>
+<label>Yearly contribution (£)<input value="5000" min="0" max="1000000"></label>
+<label>Years invested<input value="20" min="1" max="80"></label>
+<label>Expected annual return (%)<input value="7" min="-50" max="50"></label>
+<label>Annual volatility (%)<input value="15" min="0" max="100"></label>
+<label>Annual inflation (%)<input value="2.5" min="-10" max="30"></label>
+<label>Target in today’s pounds (£)<input value="150000" min="1" max="1000000000"></label>
+<button>Run new simulation</button><p id="error" role="alert"></p><small>Edits reuse the same random draws for comparison. Run again to sample 10,000 new paths.</small></form>
+<section id="results">
+<nav id="cards"></nav>
+<article><div class="flex"><h2>How your ISA could grow</h2><select id="basis" aria-label="Display amounts"><option value="real">Today’s pounds</option><option value="cash">Future pounds</option></select></div>
+<p><span style="color:#006456">━ Median</span> · Dark band 25th–75th · Light band 5th–95th · <span style="color:#995324">┄ Contributions</span></p>
+<div class="scroll"><svg id="fan" viewBox="0 0 800 310" role="img" aria-label="Projected balance percentiles by year"></svg></div>
+<label>Explore year <output id="year"></output><input id="slider" type="range" min="0" max="20" value="20"></label><div id="detail"></div>
+</article>
+<article><h2>Final balance distribution</h2><p id="odds"></p>
+<div class="scroll"><svg id="hist" viewBox="0 0 800 220" role="img" aria-label="Percentage of paths by final balance"></svg></div>
+<small>Hover over a bar for its range. The last bar includes the upper tail beyond the 99th percentile.</small></article>
+<details><summary>Annual balances and investment gains</summary><table><thead><tr><th>Year</th><th>Paid in</th><th>Median balance</th><th>Median gain</th><th>Real deposits</th><th>Real median</th><th>Real gain</th></tr></thead><tbody id="rows"></tbody></table></details>
+</section></main>
+<footer>Illustrative assumptions. Returns after fees are independent each year with lognormal growth factors calibrated to the arithmetic mean and standard deviation entered. Contributions stay fixed in cash and arrive at year-end. Inflation is constant. Real gains deduct each deposit in today’s money. ISA limits and eligibility are not checked. Percentile bands describe each year separately. Outcomes can fall outside the bands and simulated frequencies are not guarantees.</footer>
+<script>
+function simulate(start,annual,years,mean,vol,inf,target,seed){
+ const n=10000,values=new Float64Array(n).fill(start),series=[];
+ const sigma=Math.sqrt(Math.log1p((vol/(1+mean))**2)),mu=Math.log1p(mean)-sigma*sigma/2;
+ function uniform(){
+ seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+ return (seed+.5)/4294967296;
+ }
+ let cost=start,deflator=1;
+ for(let y=0;y<=years;y++){
+ if(y){
+ deflator*=1+inf;cost+=annual/deflator;
+ for(let j=0;j<n;j+=2){
+ const radius=Math.sqrt(-2*Math.log(uniform())),angle=2*Math.PI*uniform();
+ values[j]=values[j]*Math.exp(mu+sigma*radius*Math.cos(angle))+annual;
+ values[j+1]=values[j+1]*Math.exp(mu+sigma*radius*Math.sin(angle))+annual;
+ }
+ }
+ const sorted=values.slice().sort();
+ series.push({y,cost,deflator,paid:start+y*annual,q:[.05,.25,.5,.75,.95].map(p=>(sorted[p*n-1]+sorted[p*n])/2)});
+ }
+ const chance=goal=>values.reduce((a,v)=>a+(v>=goal*deflator*(1-1e-12)),0)/n;
+ return {series,values,goal:chance(target),million:chance(1e6),loss:1-chance(cost)};
+}
+const $=id=>document.getElementById(id);
+const fields=[...$('settings').querySelectorAll('input')];
+fields.forEach((e,i)=>{e.type='number';e.required=true;e.step=i===2?'1':'any'});
+const gb=n=>n.toLocaleString('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:0});
+const pct=n=>(n*100).toFixed(2)+'%';
+const tick=n=>'£'+n.toLocaleString('en-GB',{notation:'compact',maximumFractionDigits:1});
+const label=(x,y,t,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'">'+t+'</text>';
+let seed=2026,model,timer;
+function run(){
+ const bad=fields.find(e=>!e.validity.valid);
+ $('results').hidden=!!bad;$('error').textContent=bad?bad.validationMessage:'';
+ if(bad)return;
+ const [s,c,y,r,v,i,g]=fields.map(e=>e.valueAsNumber);
+ model=simulate(s,c,y,r/100,v/100,i/100,g,seed);
+ $('slider').max=y;$('slider').value=y;
+ const end=model.series[y],med=end.q[2]/end.deflator;
+ $('cards').innerHTML=[['Real median balance',gb(med)],['Real median gain',gb(med-end.cost)],['Chance of reaching '+gb(g),pct(model.goal)]].map(([l,n])=>'<article>'+l+'<strong>'+n+'</strong></article>').join('');
+ $('odds').textContent='In today’s pounds, '+pct(model.million)+' of paths reach £1 million by the final balance. '+pct(model.loss)+' finish below the purchasing power of deposits.';
+ $('rows').innerHTML=model.series.map(a=>'<tr><td>'+a.y+'</td>'+[a.paid,a.q[2],a.q[2]-a.paid,a.cost,a.q[2]/a.deflator,a.q[2]/a.deflator-a.cost].map(n=>'<td>'+gb(n)+'</td>').join('')+'</tr>').join('');
+ draw();
+}
+function draw(){
+ if(!model)return;
+ const real=$('basis').value==='real',data=model.series.map(a=>({y:a.y,p:real?a.cost:a.paid,q:a.q.map(n=>real?n/a.deflator:n)}));
+ const n=data.length-1,top=Math.max(1,...data.map(a=>Math.max(a.p,a.q[4]))),x=i=>92+670*i/n,y=v=>267-244*v/top;
+ let svg='';
+ for(let i=0;i<=4;i++){
+ const v=top*i/4;svg+='<path d="M92 '+y(v)+'h670" stroke="#deebe5"/>'+label(82,y(v)+4,tick(v),'end');
+ }
+ for(let i=0;i<=Math.min(n,6);i++){
+ const j=Math.round(i*n/Math.min(n,6));svg+=label(x(j),294,'Yr '+j);
+ }
+ const pts=k=>data.map(a=>x(a.y)+','+y(k===5?a.p:a.q[k]));
+ for(let j=0;j<2;j++)svg+='<polygon points="'+pts(j).concat(pts(4-j).reverse()).join(' ')+'" fill="'+(j?'#85cebc':'#d5eee7')+'"/>';
+ svg+='<polyline points="'+pts(2).join(' ')+'" stroke="#006456" stroke-width="3" fill="none"/><polyline points="'+pts(5).join(' ')+'" stroke="#ac622f" stroke-dasharray="6 4" stroke-width="2" fill="none"/>';
+ const a=data[+$('slider').value];
+ $('fan').innerHTML=svg+'<path stroke="#456b62" stroke-dasharray="3 4" d="M'+x(a.y)+' 20V267"/><circle cx="'+x(a.y)+'" cy="'+y(a.q[2])+'" r="5" fill="#006456"/>';
+ $('year').textContent=a.y;
+ $('detail').textContent='5th percentile '+gb(a.q[0])+' · Median '+gb(a.q[2])+' · 95th percentile '+gb(a.q[4])+' · Median gain '+gb(a.q[2]-a.p);
+}
+function histogram(){
+ if(!model)return;
+ const d=$('basis').value==='real'?model.series.at(-1).deflator:1;
+ const vals=model.values.slice().sort(),step=Math.max(.01,vals[9899]/d/24),bins=Array(25).fill(0);
+ for(const v of vals)bins[Math.min(24,Math.floor(v/d/step))]++;
+ const peak=Math.max(...bins);
+ let svg='';
+ for(let i=0;i<=4;i++){
+ const y=183-i*40;svg+='<path d="M92 '+y+'h675" stroke="#deebe5"/>'+label(82,y+4,pct(peak*i/40000),'end')+label(92+i*162,207,tick(step*6*i));
+ }
+ bins.forEach((count,i)=>{
+ const h=count/peak*160;
+ svg+='<rect x="'+(92+i*27)+'" y="'+(183-h)+'" width="25" height="'+h+'" rx="2" fill="#187f77"><title>'+gb(i*step)+(i===24?' and above':' to '+gb((i+1)*step))+' · '+count+' paths</title></rect>';
+ });
+ $('hist').innerHTML=svg;
+}
+const calculate=()=>{run();histogram()};
+$('settings').oninput=()=>{clearTimeout(timer);timer=setTimeout(calculate,150)};
+$('settings').onsubmit=e=>{e.preventDefault();clearTimeout(timer);seed++;calculate()};
+$('basis').onchange=()=>{draw();histogram()};
+$('slider').oninput=draw;
+calculate();
+</script></html>
